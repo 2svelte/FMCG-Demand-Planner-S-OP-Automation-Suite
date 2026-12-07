@@ -166,7 +166,7 @@ with tab_scn:
         .map(lambda v: "background-color:#f8696b" if v == "Stockout" else
              ("background-color:#ffeb84" if v == "Below Safety Stock" else ""), subset=["Risk Status"]),
         hide_index=True, use_container_width=True)
-    st.markdown("**Projected inventory by week** (rows = SKU; red = below zero, amber = below safety stock)")
+    st.markdown("**Projected inventory by week**")
     heat = weekly_inv.pivot(index="SKU_ID", columns="Week_End_Date", values="Projected_Inventory")
     heat.columns = [f"{c:%d-%b}" for c in heat.columns]
     ss = weekly_inv.groupby("SKU_ID")["Safety_Stock"].first()
