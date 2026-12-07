@@ -165,6 +165,12 @@ with tab_scn:
             "Recommended Buy Units": "{:,.0f}", "Excess Units": "{:,.0f}", "Capital At Risk": "${:,.0f}"}, na_rep="-")
         .map(lambda v: "background-color:#f8696b" if v == "Stockout" else
              ("background-color:#ffeb84" if v == "Below Safety Stock" else ""), subset=["Risk Status"]),
+        column_config={
+            "First Risk Week": st.column_config.NumberColumn(
+                "First Risk Week",
+                help="The first week in your forecast where inventory is projected to drop below safety stock (entering danger zone)."
+            )
+        },
         hide_index=True, use_container_width=True)
     st.markdown("**Projected inventory by week**")
     heat = weekly_inv.pivot(index="SKU_ID", columns="Week_End_Date", values="Projected_Inventory")
