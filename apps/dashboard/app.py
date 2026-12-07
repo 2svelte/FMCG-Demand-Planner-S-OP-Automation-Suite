@@ -160,7 +160,7 @@ with tab_scn:
         _rename_cols(summary[["SKU_ID", "SKU_Description", "Status", "Risk_Status", "First_Risk_Week", "Start_Inventory", "Safety_Stock",
                  "Min_Projected_Inventory", "Ending_Inventory", "Forward_Cover_Days", "Lead_Time_Weeks",
                  "Recommended_Buy_Units", "Excess_Units", "Capital_At_Risk"]]).style.format({
-            "Start Inventory": "{:,.0f}", "Safety Stock": "{:,.0f}", "Min Projected Inventory": "{:,.0f}",
+            "First Risk Week": "{:.0f}", "Start Inventory": "{:,.0f}", "Safety Stock": "{:,.0f}", "Min Projected Inventory": "{:,.0f}",
             "Ending Inventory": "{:,.0f}", "Forward Cover Days": "{:,.0f}", "Lead Time Weeks": "{:.0f}",
             "Recommended Buy Units": "{:,.0f}", "Excess Units": "{:,.0f}", "Capital At Risk": "${:,.0f}"}, na_rep="-")
         .map(lambda v: "background-color:#f8696b" if v == "Stockout" else
