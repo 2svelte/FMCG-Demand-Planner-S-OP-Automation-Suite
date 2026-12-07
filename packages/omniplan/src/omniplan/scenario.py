@@ -114,8 +114,8 @@ def _commentary(r) -> str:
     if pd.isna(pct):
         return "No prior-year base for budget comparison."
     if abs(pct) < 5:
-        return "On budget (within +/-5%)."
-    direction = "above" if pct > 0 else "below"
-    action = "confirm supply capacity and promo funding" if pct > 0 else "review promo plan / pipeline for recovery"
+        return "On target (within +/-5%)."
+    direction = "understock risk" if pct > 0 else "overstock risk"
+    action = "may run out of stock; prioritize supply chain" if pct > 0 else "excess inventory expected; consider promotions or clearing"
     note = f" Includes {r['Override_Pct']:+.0f}% commercial override." if r["Override_Pct"] else ""
-    return f"{abs(pct):.0f}% {direction} budget; {action}.{note}"
+    return f"{abs(pct):.0f}% {direction}; {action}.{note}"

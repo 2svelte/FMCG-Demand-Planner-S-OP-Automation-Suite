@@ -84,9 +84,9 @@ tab_sop, tab_fc, tab_scn, tab_md, tab_ai, tab_x = st.tabs(
 
 # ---------------------------------------------------------------- Executive S&OP
 with tab_sop:
-    st.subheader("Consensus forecast vs budget")
-    st.caption("Edit **Override %** to layer commercial intelligence over the statistical forecast. "
-               "Budget = last year's same weeks x (1 + budget growth %).")
+    st.subheader("Inventory Forecast")
+    st.caption("Edit **Override %** to adjust the forecast based on your business knowledge (e.g., upcoming promotions, market events). "
+               "Budget = last year's same weeks × (1 + budget growth %). Override % scales the statistical forecast before comparing to budget.")
     base_cons = scenario.consensus_vs_budget(scen_fc, pos, master)
     edit_data = _rename_cols(base_cons[["SKU_ID", "SKU_Description", "Override_Pct"]])
     edited = st.data_editor(
@@ -97,12 +97,18 @@ with tab_sop:
     consensus = scenario.consensus_vs_budget(scen_fc, pos, master, dict(zip(edited["SKU_ID"], edited["Override_Pct"])))
     tot_c, tot_b = consensus["Consensus_Forecast"].sum(), consensus["Budget_Units"].sum()
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Consensus units (12 wk)", f"{tot_c:,.0f}")
+    k1.metric("Inventory forecast (12 wk)", f"{tot_c:,.0f}")
     k2.metric("Budget units", f"{tot_b:,.0f}")
     k3.metric("Variance vs budget", f"{(tot_c / tot_b - 1) * 100:+.1f}%" if tot_b else "n/a")
     k4.metric("Variance value (at cost)", f"${consensus['Variance_Value'].sum():+,.0f}")
+    
+    display_df = consensus[["SKU_ID", "SKU_Description", "Statistical_Forecast", "Override_Pct", 
+                            "Budget_Units", "Variance_vs_Budget_Units", "Variance_vs_Budget_Pct", 
+                            "Variance_Value", "Unit_Cost", "Commentary"]].copy()
+    display_df = _rename_cols(display_df)
+    
     st.dataframe(
-        _rename_cols(consensus).style.format({"Statistical Forecast": "{:,.0f}", "Override %": "{:+.0f}%", "Consensus Forecast": "{:,.0f}",
+        display_df.style.format({"Statistical Forecast": "{:,.0f}", "Override %": "{:+.0f}%",
                                 "Budget Units": "{:,.0f}", "Variance vs Budget Units": "{:+.0f}",
                                 "Variance vs Budget Pct": "{:+.1f}%", "Variance Value": "${:+,.0f}", "Unit Cost": "${:.2f}"})
         .background_gradient(subset=["Variance vs Budget Pct"], cmap="RdYlGn", vmin=-30, vmax=30),
@@ -124,10 +130,18 @@ with tab_fc:
     f = fcs.groupby("Week_End_Date")[["Baseline_Units", "Forecast_Units"]].sum() \
         .rename(columns={"Baseline_Units": "Baseline forecast", "Forecast_Units": "Forecast incl. promos"})
     st.line_chart(pd.concat([h, f], axis=1))
-    st.markdown("**Promotional lift** = (promo units - base units) / base units, vs. an interpolated promo-free baseline")
+    
     lt = lift_tbl[lift_tbl["SKU_ID"] == sel_sku]
-    st.dataframe(lt.style.format({"Avg Promo Depth": "{:.0%}", "Promo Lift": "{:+.0%}", "Elasticity": "{:.2f}"}),
-                 hide_index=True, use_container_width=True)
+    lt_display = _rename_cols(lt)
+    st.dataframe(
+        lt_display.style.format({"Avg Promo Depth": "{:.0%}", "Promo Lift": "{:+.0%}", "Elasticity": "{:.2f}"}),
+        column_config={
+            "Promo Lift": st.column_config.NumberColumn(
+                "Promo Lift",
+                help="Promotional lift = (promo units - base units) / base units. Calculated by comparing actual sales during promos to an interpolated promo-free baseline. Shows how much extra demand the promotion generates."
+            )
+        },
+        hide_index=True, use_container_width=True)
     st.markdown("**12-week forward forecast by SKU x retailer**")
     wide = scen_fc.pivot_table(index=["SKU_ID", "Retailer"], columns="Week_End_Date", values="Forecast_Units", aggfunc="sum")
     wide.columns = [f"{c:%d-%b}" for c in wide.columns]
