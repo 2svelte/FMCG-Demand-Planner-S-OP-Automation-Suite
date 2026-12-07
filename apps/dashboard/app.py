@@ -8,8 +8,13 @@ from omniplan.config import get_settings
 from omniplan.excel_export import build_workbook
 from omniplan.loaders import DataValidationError, load_master, load_pos, load_promo_calendar
 
-st.set_page_config(page_title="OmniPlan | Demand Planner Automation Suite", layout="wide")
+st.set_page_config(page_title="Demand Planner Automation Suite", layout="wide")
 settings = get_settings()
+
+
+def _rename_cols(df):
+    """Replace underscores with spaces in column names."""
+    return df.rename(columns=lambda x: x.replace('_', ' '))
 
 
 @st.cache_data(show_spinner="Loading data...")
@@ -26,11 +31,11 @@ def _fit(pos: pd.DataFrame, horizon: int):
 
 
 # ---------------------------------------------------------------- sidebar
-st.sidebar.title("OmniPlan")
+st.sidebar.title("")
 up_pos = st.sidebar.file_uploader("Upload Weekly Retailer POS Dump", type=["csv"])
 up_master = st.sidebar.file_uploader("Upload SKU Master Data (optional)", type=["csv"])
 up_promo = st.sidebar.file_uploader("Upload Promo Calendar (optional)", type=["csv"])
-st.sidebar.caption("Defaults to the bundled files in `data/`.")
+st.sidebar.caption("")
 
 st.sidebar.header("S&OP scenario")
 lift_adj_pct = st.sidebar.slider("Promo lift adjustment (%)", -30, 30, 0, 5,
@@ -83,10 +88,12 @@ with tab_sop:
     st.caption("Edit **Override %** to layer commercial intelligence over the statistical forecast. "
                "Budget = last year's same weeks x (1 + budget growth %).")
     base_cons = scenario.consensus_vs_budget(scen_fc, pos, master)
+    edit_data = _rename_cols(base_cons[["SKU_ID", "SKU_Description", "Override_Pct"]])
     edited = st.data_editor(
-        base_cons[["SKU_ID", "SKU_Description", "Override_Pct"]], hide_index=True, key="overrides",
-        disabled=["SKU_ID", "SKU_Description"], use_container_width=True,
-        column_config={"Override_Pct": st.column_config.NumberColumn("Override %", min_value=-100.0, max_value=300.0, step=1.0)})
+        edit_data, hide_index=True, key="overrides",
+        disabled=["SKU ID", "SKU Description"], use_container_width=True,
+        column_config={"Override %": st.column_config.NumberColumn("Override %", min_value=-100.0, max_value=300.0, step=1.0)})
+    edited.rename(columns=lambda x: x.replace(' ', '_'), inplace=True)
     consensus = scenario.consensus_vs_budget(scen_fc, pos, master, dict(zip(edited["SKU_ID"], edited["Override_Pct"])))
     tot_c, tot_b = consensus["Consensus_Forecast"].sum(), consensus["Budget_Units"].sum()
     k1, k2, k3, k4 = st.columns(4)
@@ -95,10 +102,10 @@ with tab_sop:
     k3.metric("Variance vs budget", f"{(tot_c / tot_b - 1) * 100:+.1f}%" if tot_b else "n/a")
     k4.metric("Variance value (at cost)", f"${consensus['Variance_Value'].sum():+,.0f}")
     st.dataframe(
-        consensus.style.format({"Statistical_Forecast": "{:,.0f}", "Override_Pct": "{:+.0f}%", "Consensus_Forecast": "{:,.0f}",
-                                "Budget_Units": "{:,.0f}", "Variance_vs_Budget_Units": "{:+,.0f}",
-                                "Variance_vs_Budget_Pct": "{:+.1f}%", "Variance_Value": "${:+,.0f}", "Unit_Cost": "${:.2f}"})
-        .background_gradient(subset=["Variance_vs_Budget_Pct"], cmap="RdYlGn", vmin=-30, vmax=30),
+        _rename_cols(consensus).style.format({"Statistical Forecast": "{:,.0f}", "Override %": "{:+.0f}%", "Consensus Forecast": "{:,.0f}",
+                                "Budget Units": "{:,.0f}", "Variance vs Budget Units": "{:+.0f}",
+                                "Variance vs Budget Pct": "{:+.1f}%", "Variance Value": "${:+,.0f}", "Unit Cost": "${:.2f}"})
+        .background_gradient(subset=["Variance vs Budget Pct"], cmap="RdYlGn", vmin=-30, vmax=30),
         hide_index=True, use_container_width=True)
 
 # ---------------------------------------------------------------- Forecast
@@ -119,7 +126,7 @@ with tab_fc:
     st.line_chart(pd.concat([h, f], axis=1))
     st.markdown("**Promotional lift** = (promo units - base units) / base units, vs. an interpolated promo-free baseline")
     lt = lift_tbl[lift_tbl["SKU_ID"] == sel_sku]
-    st.dataframe(lt.style.format({"Avg_Promo_Depth": "{:.0%}", "Promo_Lift": "{:+.0%}", "Elasticity": "{:.2f}"}),
+    st.dataframe(lt.style.format({"Avg Promo Depth": "{:.0%}", "Promo Lift": "{:+.0%}", "Elasticity": "{:.2f}"}),
                  hide_index=True, use_container_width=True)
     st.markdown("**12-week forward forecast by SKU x retailer**")
     wide = scen_fc.pivot_table(index=["SKU_ID", "Retailer"], columns="Week_End_Date", values="Forecast_Units", aggfunc="sum")
@@ -138,14 +145,14 @@ with tab_scn:
               help=f"Stock value above {cover_days} days of forward cover at end of horizon")
     m4.metric("Scenario", f"{lift_adj_pct:+d}% lift / +{delay_weeks}w delay")
     st.dataframe(
-        summary[["SKU_ID", "SKU_Description", "Status", "Risk_Status", "First_Risk_Week", "Start_Inventory", "Safety_Stock",
+        _rename_cols(summary[["SKU_ID", "SKU_Description", "Status", "Risk_Status", "First_Risk_Week", "Start_Inventory", "Safety_Stock",
                  "Min_Projected_Inventory", "Ending_Inventory", "Forward_Cover_Days", "Lead_Time_Weeks",
-                 "Recommended_Buy_Units", "Excess_Units", "Capital_At_Risk"]].style.format({
-            "Start_Inventory": "{:,.0f}", "Safety_Stock": "{:,.0f}", "Min_Projected_Inventory": "{:,.0f}",
-            "Ending_Inventory": "{:,.0f}", "Forward_Cover_Days": "{:,.0f}", "Lead_Time_Weeks": "{:.0f}",
-            "Recommended_Buy_Units": "{:,.0f}", "Excess_Units": "{:,.0f}", "Capital_At_Risk": "${:,.0f}"}, na_rep="-")
+                 "Recommended_Buy_Units", "Excess_Units", "Capital_At_Risk"]]).style.format({
+            "Start Inventory": "{:,.0f}", "Safety Stock": "{:,.0f}", "Min Projected Inventory": "{:,.0f}",
+            "Ending Inventory": "{:,.0f}", "Forward Cover Days": "{:,.0f}", "Lead Time Weeks": "{:.0f}",
+            "Recommended Buy Units": "{:,.0f}", "Excess Units": "{:,.0f}", "Capital At Risk": "${:,.0f}"}, na_rep="-")
         .map(lambda v: "background-color:#f8696b" if v == "Stockout" else
-             ("background-color:#ffeb84" if v == "Below Safety Stock" else ""), subset=["Risk_Status"]),
+             ("background-color:#ffeb84" if v == "Below Safety Stock" else ""), subset=["Risk Status"]),
         hide_index=True, use_container_width=True)
     st.markdown("**Projected inventory by week** (rows = SKU; red = below zero, amber = below safety stock)")
     heat = weekly_inv.pivot(index="SKU_ID", columns="Week_End_Date", values="Projected_Inventory")
